@@ -13,7 +13,7 @@ Assignment Information
     Team ID:        17
 
 Collaborators and AI Assistance
-    Individual project. Claude assisted with planning and documentation.
+    Individual project. Claude assisted with planning, documentation and front end HTML development.
 
 ACADEMIC INTEGRITY STATEMENT
     AI assistance is disclosed above. The student is responsible for reviewing,
