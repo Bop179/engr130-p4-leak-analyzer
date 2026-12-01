@@ -4,22 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Poker Leak Analyzer | ENGR 130 Project 4</title>
-  <style>
-    body { margin: 0; color: #182b29; background: #f5faf8; font: 1rem/1.6 system-ui, sans-serif; }
-    main { max-width: 42rem; margin: 0 auto; padding: clamp(2rem, 8vw, 6rem) 1.5rem; }
-    h1 { color: #124d42; font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.1; margin: 0.25em 0; }
-    h2 { margin-top: 1.5em; }
-    a { color: #0d5c4a; }
-  </style>
+  <link rel="stylesheet" href="leaks.css">
 </head>
 <body>
+  <header><div><strong>Poker Leak Analyzer</strong><small>ENGR 130 Project 4</small></div></header>
   <main>
-    <p>ENGR 130 Project 4</p>
-    <h1>Poker Leak Analyzer</h1>
-    <p>A Python project for finding recurring mistakes in poker practice history.</p>
-    <h2>How it will work</h2>
-    <p>Export your decision history from <a href="https://bop179.github.io/GTOTrainer/">GTOTrainer</a>. The analyzer will group decisions by situation, show mistake rates with 95% confidence intervals, and rank flagged situations by recorded big blinds lost.</p>
-    <p>The analyzer is in development.</p>
+    <section>
+      <h1>Find your poker leaks</h1>
+      <p>Review accuracy, mistake costs, and recurring mistakes in your GTOTrainer decision history.</p>
+      <h2>Run the analyzer</h2>
+      <p>Open <a href="https://bop179.github.io/GTOTrainer/">GTOTrainer</a> and choose <strong>Leaks → Export</strong>.
+        Run the Python analyzer from the <a href="https://github.com/Bop179/engr130-p4-leak-analyzer">project repository</a> with that file.</p>
+      <pre><code>python3 analyze.py gto-leaks-YYYY-MM-DD.json --phase preflop</code></pre>
+      <p>Open <code>preflop-report.html</code> in your browser. For postflop decisions, use <code>--phase postflop</code>.</p>
+    </section>
   </main>
 </body>
 </html>

@@ -2,11 +2,24 @@
 
 A Python project to analyze decision history exported from GTOTrainer. A leak is a recurring mistake in a particular poker situation.
 
-## Planned analysis
+## Run the analyzer
 
-Choose preflop or postflop and group decisions by situation. Report each group's mistake rate with a 95% confidence interval, flag groups whose entire interval lies above the overall mistake rate, and rank them by recorded big blinds lost. Planned outputs are a console summary, a report file, and a chart.
+Use Python 3.10 or later. Export your history from **Leaks → Export** in GTOTrainer, then run one of these commands from this repository.
 
-The Python analyzer is pending implementation.
+```sh
+python3 analyze.py gto-leaks-YYYY-MM-DD.json --phase preflop
+python3 analyze.py gto-leaks-YYYY-MM-DD.json --phase postflop
+```
+
+The analyzer prints a summary and writes a self-contained HTML report. Open `preflop-report.html` or `postflop-report.html` locally. Use `--output new-report.html` to choose another file. The analyzer reads the export on your computer.
+
+## Read the report
+
+- **Accuracy** is the share of decisions graded `great`. The mistake rate counts only `bad` decisions.
+- **Cost of mistakes** uses recorded big blinds lost on `ok` and `bad` decisions. Missing loss stays unknown. The chart reports recorded loss per 100 total decisions and shows coverage.
+- **Your style** compares play-on and bet/raise frequencies with the solver for decisions that saved a solver mix. Standard preflop exports lack these mixes.
+- **Accuracy by position or street** lists the lowest accuracy first. The preflop report also shows the 13×13 starting-hand heatmap.
+- **Biggest leaks** groups decisions by situation and hand category. A group is flagged when the lower end of its 95% Wilson interval exceeds the overall mistake rate for that phase. Flagged groups are ranked by recorded loss. Treat the flags as leads for review since the baseline comes from the same session history and several groups may be compared.
 
 ## Input format
 
