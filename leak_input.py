@@ -27,6 +27,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 RANKS = "AKQJT98765432"
+# The 169 starting hands in 13x13 grid order: pairs on the diagonal,
+# suited hands above it, offsuit hands below it.
 HANDS = tuple(
     a + b if i == j else a + b + "s" if i < j else b + a + "o"
     for i, a in enumerate(RANKS)
@@ -36,6 +38,7 @@ HANDS = tuple(
 
 @dataclass(frozen=True)
 class Decision:
+    """One validated decision. loss and mix are None when the export omits them."""
     spot: str
     hand: str
     grade: str
@@ -46,6 +49,8 @@ class Decision:
 
 
 def load_decisions(path: Path, phase: str) -> list[Decision]:
+    """Read an export and return the validated decisions for one phase."""
+    # utf-8-sig also accepts files saved with a byte-order mark.
     with path.open(encoding="utf-8-sig") as source:
         data = json.load(source)
     key = {"preflop": "log", "postflop": "plog"}[phase]
@@ -60,11 +65,13 @@ def load_decisions(path: Path, phase: str) -> list[Decision]:
         try:
             decisions.append(parse_decision(row, phase))
         except ValueError as error:
+            # Name the row so the user can find it in the file.
             raise ValueError(f"{key} row {index}: {error}") from error
     return decisions
 
 
 def parse_decision(row, phase: str) -> Decision:
+    """Check one raw export row and return it as a Decision."""
     if not isinstance(row, list) or len(row) < 5:
         raise ValueError("Expected at least five decision fields.")
     spot, hand, grade, picked, favorite = row[:5]
@@ -73,16 +80,18 @@ def parse_decision(row, phase: str) -> Decision:
     if grade not in ("great", "ok", "bad"):
         raise ValueError("Grade must be great, ok, or bad.")
     if phase == "preflop":
+        # game/stack/hero/node, plus the opponent when there is one
         parts = spot.split("/")
         if len(parts) not in (4, 5) or not all(parts) or hand not in HANDS:
             raise ValueError("Invalid preflop spot key or starting hand.")
 
     loss = row[5] if len(row) > 5 else None
+    # type() rather than isinstance() so true/false are rejected (bool is an int).
     # The upper bound keeps the sum finite even for a full export.
     if loss is not None and (type(loss) not in (int, float) or not 0 <= loss <= 1e300):
         raise ValueError("Big blinds lost must be a finite nonnegative number or null.")
 
-    mix = row[6] if len(row) > 6 else None
+    mix = row[6] if len(row) > 6 else None  # solver [fold %, bet/raise %]
     if mix is not None:
         if (not isinstance(mix, list) or len(mix) != 2
                 or not all(type(value) in (int, float) and 0 <= value <= 100 for value in mix)

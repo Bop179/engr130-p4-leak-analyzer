@@ -32,6 +32,7 @@ from pathlib import Path
 from leak_input import HANDS, RANKS, Decision, load_decisions
 
 AGGRESSIVE = {"Bet", "Raise", "Allin"}
+# GTOTrainer's preflop node codes and the action each one faces.
 FACING = {
     "FACINGRFI": "open",
     "FACINGLIMP": "limp",
@@ -39,6 +40,7 @@ FACING = {
     **{f"FACING{size}B": f"{size}-bet" for size in range(3, 7)},
     **{f"LIMP_FACING{size}B": f"{size}-bet" for size in range(3, 7)},
 }
+# Two-opponent nodes: the first and second opponent's actions.
 MULTIWAY = {
     "FACINGRFI_CALL": ("open", "call"),
     "FACING3B_COLD": ("open", "3-bet"),
@@ -51,6 +53,7 @@ MULTIWAY = {
 
 @dataclass
 class Situation:
+    """Mistake count, 95% interval and recorded loss for one situation."""
     label: str
     count: int
     mistakes: int
@@ -62,20 +65,28 @@ class Situation:
 
 
 def wilson_interval(mistakes: int, count: int) -> tuple[float, float]:
+    """Return the 95% Wilson score interval for a mistake rate.
+
+    Wilson rather than rate ± 1.96·SE because it stays within 0-1 and
+    behaves well for the small groups most situations have.
+    """
     rate = mistakes / count
-    z = 1.959963984540054
+    z = 1.959963984540054  # 95% two-sided
     scale = 1 + z**2 / count
     center = (rate + z**2 / (2 * count)) / scale
     half = z * sqrt(rate * (1 - rate) / count + z**2 / (4 * count**2)) / scale
+    # Pin the exact endpoints so rounding can't give -1e-17 or 1.0000001.
     return (center - half if mistakes else 0.0,
             center + half if mistakes < count else 1.0)
 
 
 def hand_category(hand: str) -> str:
+    """Group a starting hand (e.g. "T9s") into a category such as "suited connector"."""
     a, b = hand[:2]
     suited = hand.endswith("s")
-    gap = RANKS.index(b) - RANKS.index(a) - 1
+    gap = RANKS.index(b) - RANKS.index(a) - 1  # ranks between the two cards
     if a == b:
+        # AA-JJ, TT-77, 66-22
         return ("premium pair", "medium pair", "small pair")[min(RANKS.index(a) // 4, 2)]
     if a == "A":
         if suited and b in "5432":
@@ -94,8 +105,10 @@ def hand_category(hand: str) -> str:
 
 
 def situation_label(row: Decision, phase: str) -> str:
+    """Return the readable label decisions are grouped by."""
     if phase == "postflop":
         return f"{row.spot} · {row.hand}"
+    # opponent is [] for 4-part keys and [name] for 5-part keys
     game, stack, *opponent, hero, node = row.spot.split("/")
     if node == "RFI":
         play = f"{hero} open"
@@ -110,6 +123,7 @@ def situation_label(row: Decision, phase: str) -> str:
 
 
 def mistake_type(row: Decision, phase: str) -> str:
+    """Name the mistake by comparing the chosen action with the solver's favorite."""
     if row.picked == row.favorite:
         return "Wrong size"
     if row.favorite == "Fold":
@@ -131,6 +145,11 @@ def mistake_type(row: Decision, phase: str) -> str:
 
 
 def rank_situations(rows: list[Decision], phase: str) -> list[Situation]:
+    """Group decisions by situation, flag leaks and rank them by recorded loss.
+
+    A situation is flagged when the low end of its interval is above the
+    overall mistake rate, so a few unlucky hands are not enough.
+    """
     if not rows:
         return []
     baseline = sum(row.grade == "bad" for row in rows) / len(rows)
@@ -153,18 +172,21 @@ def rank_situations(rows: list[Decision], phase: str) -> list[Situation]:
             sum(losses) if losses else None, low > baseline,
             corrections.most_common(1)[0][0] if corrections else "",
         ))
+    # Flagged first, then known loss before unknown, highest loss first.
     return sorted(results, key=lambda spot: (
         not spot.flagged, spot.loss is None, -(spot.loss or 0), -spot.mistakes, spot.label
     ))
 
 
 def bar(label: str, fraction: float, value: str, color: str = "", tip: str = "") -> str:
+    """Return the HTML for one labeled horizontal bar."""
     return (f'<div class="row" title="{escape(tip)}"><span>{escape(label)}</span>'
             f'<i class="track" aria-hidden="true"><b class="{color}" style="width:{fraction:.2%}"></b></i>'
             f'<span class="value">{escape(value)}</span></div>')
 
 
 def cost_section(rows: list[Decision], phase: str) -> str:
+    """Return the "Cost of mistakes" section: recorded loss per mistake type."""
     groups = defaultdict(list)
     for row in rows:
         if row.grade != "great":
@@ -185,7 +207,8 @@ def cost_section(rows: list[Decision], phase: str) -> str:
     parts = [f"<h2>Cost of mistakes</h2><p class='muted'>{heading} · loss recorded for {known} of {missed} close decisions or mistakes.</p>"]
     for label in sorted(groups, key=lambda name: (recorded[name] is None, -(recorded[name] or 0), name)):
         group = groups[label]
-        opportunities = sum(favorite_counts[action] for action in {row.favorite for row in group})
+        # Opportunities: every decision where the solver wanted the action this type misses.
+        opportunities =sum(favorite_counts[action] for action in {row.favorite for row in group})
         cost = recorded[label]
         value = f"{cost / len(rows) * 100:.1f} bb" if cost is not None else "Unavailable"
         parts.append(bar(f"{label} · {len(group) / opportunities:.0%} of opportunities",
@@ -195,12 +218,14 @@ def cost_section(rows: list[Decision], phase: str) -> str:
 
 
 def style_section(rows: list[Decision], phase: str) -> str:
+    """Return the "Your style" section comparing looseness and aggression with the solver."""
     samples = [row for row in rows if row.mix is not None]
     if not samples:
         source = " GTOTrainer’s preflop screen gets them from its ranges." if phase == "preflop" else ""
         return f"<h2>Your style</h2><p class='muted'>This export has no saved solver frequencies.{source}</p>"
     n = len(samples)
     continued = sum(row.picked != "Fold" for row in samples)
+    # The solver plays a mix, so its counts are sums of fractions.
     solver_continued = sum(1 - row.mix[0] / 100 for row in samples)
     aggressive = sum(row.picked in AGGRESSIVE for row in samples)
     solver_aggressive = sum(row.mix[1] / 100 for row in samples)
@@ -215,6 +240,7 @@ def style_section(rows: list[Decision], phase: str) -> str:
             parts.append(f"<p>{label} · <small>Too few decisions to compare</small></p>")
             continue
         delta = you - solver
+        # Center means "like the solver"; a 20-point gap reaches the end.
         dot = 0.5 + max(-0.5, min(0.5, delta / 0.4))
         verdict = ("Too few decisions to tell" if count < 20 else
                    "Like the solver" if abs(delta) < 0.03 else left if delta < 0 else right)
@@ -226,6 +252,7 @@ def style_section(rows: list[Decision], phase: str) -> str:
 
 
 def hand_grid(rows: list[Decision]) -> str:
+    """Return the 13x13 starting-hand heatmap, shaded by mistake rate."""
     seen = Counter(row.hand for row in rows)
     missed = Counter(row.hand for row in rows if row.grade == "bad")
     cells = []
@@ -243,6 +270,7 @@ def hand_grid(rows: list[Decision]) -> str:
 
 
 def leak_card(spot: Situation) -> str:
+    """Return the HTML card for one situation, with its interval drawn as a band."""
     loss = f"{spot.loss:.1f} bb lost" if spot.loss is not None else "Loss unavailable"
     return f"""<div class="leak"><strong>{escape(spot.label)}</strong>
       <div class="row"><span>Wrong {spot.mistakes} of {spot.count}</span>
@@ -252,6 +280,8 @@ def leak_card(spot: Situation) -> str:
 
 
 def render_report(rows: list[Decision], spots: list[Situation], phase: str) -> str:
+    """Assemble the full HTML report from the sections above."""
+    # Inline the stylesheet so the report is a single self-contained file.
     css = (Path(__file__).resolve().parent / "docs" / "leaks.css").read_text(encoding="utf-8")
     parts = [f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -275,6 +305,7 @@ def render_report(rows: list[Decision], spots: list[Situation], phase: str) -> s
         preflop = phase == "preflop"
         buckets = defaultdict(list)
         for row in rows:
+            # Position is the second-to-last part of a preflop key; the street starts a postflop one.
             key = row.spot.split("/")[-2] if preflop else row.spot.split(" · ", 1)[0]
             buckets[key].append(row)
         rates = [(key, len(group), sum(row.grade == "great" for row in group)) for key, group in buckets.items()]
@@ -300,6 +331,7 @@ def render_report(rows: list[Decision], spots: list[Situation], phase: str) -> s
 
 
 def main() -> None:
+    """Read the export, rank the leaks, write the report and print a summary."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("export", type=Path, help="GTOTrainer JSON export")
     parser.add_argument("--phase", choices=("preflop", "postflop"), required=True)
@@ -310,6 +342,7 @@ def main() -> None:
         rows = load_decisions(args.export, args.phase)
         spots = rank_situations(rows, args.phase)
         report = render_report(rows, spots, args.phase)
+        # "x" refuses to overwrite an existing report.
         with output.open("x", encoding="utf-8") as target:
             target.write(report)
     except FileExistsError:
