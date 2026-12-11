@@ -14,6 +14,7 @@ Assignment Information
 
 Collaborators and AI Assistance
     Individual project. Claude assisted with planning, documentation and front end HTML development.
+    Codex assisted with implementing and testing the Python analyzer.
 
 ACADEMIC INTEGRITY STATEMENT
     AI assistance is disclosed above. The student is responsible for reviewing,
