@@ -4,14 +4,13 @@ A Python project to analyze decision history exported from GTOTrainer. A leak is
 
 ## Run the analyzer
 
-Use Python 3.10 or later. Export your history from **Leaks → Export** in GTOTrainer, then run one of these commands from this repository.
+Use Python 3.10 or later. Export your history from **Leaks → Export** in GTOTrainer, then run this command from the repository.
 
 ```sh
-python3 analyze.py gto-leaks-YYYY-MM-DD.json --phase preflop
-python3 analyze.py gto-leaks-YYYY-MM-DD.json --phase postflop
+python3 analyze.py gto-leaks-YYYY-MM-DD.json
 ```
 
-The analyzer prints a summary and writes a self-contained HTML report. Open `preflop-report.html` or `postflop-report.html` locally. Use `--output new-report.html` to choose another file. The analyzer reads the export on your computer.
+Open `leak-report.html` locally to see preflop and postflop in one file. Each section uses its own overall mistake rate. Use `--output player-type.html` to name the file, or `--phase preflop` or `--phase postflop` to view one phase only. The analyzer reads the export on your computer.
 
 ## Read the report
 

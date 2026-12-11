@@ -94,9 +94,10 @@ def parse_decision(row, phase: str) -> Decision:
     mix = row[6] if len(row) > 6 else None  # solver [fold %, bet/raise %]
     if mix is not None:
         if (not isinstance(mix, list) or len(mix) != 2
-                or not all(type(value) in (int, float) and 0 <= value <= 100 for value in mix)
+                or not all(type(value) in (int, float) and 0 <= value for value in mix)
+                or mix[0] > 100
                 or sum(mix) > 101):
             raise ValueError("Solver mix must contain valid fold and bet/raise percentages.")
-        # Independently rounded percentages can sum to 101.
+        # Rounded solver actions can sum to 101% when combined into bet/raise.
         mix = (mix[0], min(mix[1], 100 - mix[0]))
     return Decision(spot, hand, grade, picked, favorite, loss, mix)

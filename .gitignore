@@ -5,3 +5,4 @@ __pycache__/
 gto-leaks-*.json
 /preflop-report.html
 /postflop-report.html
+/leak-report.html

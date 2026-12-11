@@ -20,6 +20,10 @@ main { padding: 20px 0 40px; }
 section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: clamp(12px, 4vw, 26px); }
 h1 { margin: 0 0 12px; }
 h2 { font-size: 17px; margin: 24px 0 8px; }
+main > nav { margin-bottom: 16px; }
+section + section { margin-top: 16px; }
+section[id] > h2 { font-size: 20px; margin-top: 0; }
+h3 { font-size: 17px; margin: 24px 0 8px; }
 p { margin: 6px 0 12px; }
 a { color: #8de0aa; }
 small, .muted { color: var(--muted); }

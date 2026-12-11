@@ -192,7 +192,7 @@ def cost_section(rows: list[Decision], phase: str) -> str:
         if row.grade != "great":
             groups[mistake_type(row, phase)].append(row)
     if not groups:
-        return "<h2>Cost of mistakes</h2><p class='muted'>No close decisions or mistakes.</p>"
+        return "<h3>Cost of mistakes</h3><p class='muted'>No close decisions or mistakes.</p>"
 
     favorite_counts = Counter(row.favorite for row in rows)
     recorded = {}
@@ -204,11 +204,11 @@ def cost_section(rows: list[Decision], phase: str) -> str:
     known = sum(row.loss is not None for group in groups.values() for row in group)
     missed = sum(map(len, groups.values()))
     heading = (f"{total / len(rows) * 100:.1f} bb/100 decisions recorded" if known else "Loss data unavailable")
-    parts = [f"<h2>Cost of mistakes</h2><p class='muted'>{heading} · loss recorded for {known} of {missed} close decisions or mistakes.</p>"]
+    parts = [f"<h3>Cost of mistakes</h3><p class='muted'>{heading} · loss recorded for {known} of {missed} close decisions or mistakes.</p>"]
     for label in sorted(groups, key=lambda name: (recorded[name] is None, -(recorded[name] or 0), name)):
         group = groups[label]
         # Opportunities: every decision where the solver wanted the action this type misses.
-        opportunities =sum(favorite_counts[action] for action in {row.favorite for row in group})
+        opportunities = sum(favorite_counts[action] for action in {row.favorite for row in group})
         cost = recorded[label]
         value = f"{cost / len(rows) * 100:.1f} bb" if cost is not None else "Unavailable"
         parts.append(bar(f"{label} · {len(group) / opportunities:.0%} of opportunities",
@@ -222,7 +222,7 @@ def style_section(rows: list[Decision], phase: str) -> str:
     samples = [row for row in rows if row.mix is not None]
     if not samples:
         source = " GTOTrainer’s preflop screen gets them from its ranges." if phase == "preflop" else ""
-        return f"<h2>Your style</h2><p class='muted'>This export has no saved solver frequencies.{source}</p>"
+        return f"<h3>Your style</h3><p class='muted'>This export has no saved solver frequencies.{source}</p>"
     n = len(samples)
     continued = sum(row.picked != "Fold" for row in samples)
     # The solver plays a mix, so its counts are sums of fractions.
@@ -234,7 +234,7 @@ def style_section(rows: list[Decision], phase: str) -> str:
         ("Bet or raise when continuing", aggressive / (continued or 1),
          solver_aggressive / (solver_continued or 1), continued, "More passive", "More aggressive"),
     ]
-    parts = [f"<h2>Your style</h2><p class='muted'>Compared on {n} decisions with a saved solver mix.</p>"]
+    parts = [f"<h3>Your style</h3><p class='muted'>Compared on {n} decisions with a saved solver mix.</p>"]
     for label, you, solver, count, left, right in measures:
         if not count or (label.startswith("Bet") and not solver_continued):
             parts.append(f"<p>{label} · <small>Too few decisions to compare</small></p>")
@@ -265,7 +265,7 @@ def hand_grid(rows: list[Decision]) -> str:
         else:
             ratio = missed[hand] / count
             cells.append(f'<span {label} style="background:color-mix(in srgb, var(--bad) {ratio:.0%}, var(--line))">{hand}</span>')
-    return ('<h2>Hands you misplay</h2><div class="grid">' + "".join(cells)
+    return ('<h3>Hands you misplay</h3><div class="grid">' + "".join(cells)
             + '</div><small class="key">Never wrong <i></i> Always wrong · Outlined cells have fewer than two hands</small>')
 
 
@@ -279,15 +279,9 @@ def leak_card(spot: Situation) -> str:
       <small>{loss}{' · ' + escape(spot.correction) if spot.correction else ''}</small></div>"""
 
 
-def render_report(rows: list[Decision], spots: list[Situation], phase: str) -> str:
-    """Assemble the full HTML report from the sections above."""
-    # Inline the stylesheet so the report is a single self-contained file.
-    css = (Path(__file__).resolve().parent / "docs" / "leaks.css").read_text(encoding="utf-8")
-    parts = [f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{phase.title()} leaks · Poker Leak Analyzer</title><style>{css}</style></head>
-<body><header><div><strong>Poker Leak Analyzer</strong><small>ENGR 130 Project 4</small></div></header>
-<main><section><h1>{phase.title()} leaks</h1>"""]
+def render_phase(rows: list[Decision], spots: list[Situation], phase: str) -> str:
+    """Return the HTML section for one phase: summary, cost, style, accuracy and leaks."""
+    parts = [f'<section id="{phase}"><h2>{phase.title()} leaks</h2>']
     if not rows:
         parts.append(f"<p>No {phase} decisions in this export.</p>")
     else:
@@ -309,12 +303,12 @@ def render_report(rows: list[Decision], spots: list[Situation], phase: str) -> s
             key = row.spot.split("/")[-2] if preflop else row.spot.split(" · ", 1)[0]
             buckets[key].append(row)
         rates = [(key, len(group), sum(row.grade == "great" for row in group)) for key, group in buckets.items()]
-        parts.append(f"<h2>Accuracy by {'position' if preflop else 'street'}</h2>")
+        parts.append(f"<h3>Accuracy by {'position' if preflop else 'street'}</h3>")
         for key, count, right in sorted(rates, key=lambda bucket: (bucket[2] / bucket[1], bucket[0])):
             parts.append(bar(key, right / count, f"{right / count:.0%}", tip=f"{right} of {count} right"))
         if preflop:
             parts.append(hand_grid(rows))
-        parts.append(f'<h2>Biggest leaks</h2><p class="muted">Overall mistake rate {baseline:.1%}. '
+        parts.append(f'<h3>Biggest leaks</h3><p class="muted">Overall mistake rate {baseline:.1%}. '
                      'A situation is flagged when its 95% Wilson interval lies above that rate. '
                      'Flagged situations are ranked by recorded loss.</p>')
         flagged = [spot for spot in spots if spot.flagged]
@@ -326,22 +320,45 @@ def render_report(rows: list[Decision], spots: list[Situation], phase: str) -> s
             parts.append(f"<details><summary>Other situations ({len(others)})</summary>")
             parts.extend(map(leak_card, others))
             parts.append("</details>")
-    parts.append("</section></main></body></html>\n")
+    parts.append("</section>")
     return "\n".join(parts)
+
+
+def render_report(sections: dict[str, str]) -> str:
+    """Wrap the phase sections in one self-contained HTML page."""
+    # Inline the stylesheet so the report is a single self-contained file.
+    css = (Path(__file__).resolve().parent / "docs" / "leaks.css").read_text(encoding="utf-8")
+    links = " · ".join(f'<a href="#{phase}">{phase.title()}</a>' for phase in sections)
+    content = "\n".join(sections.values())
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poker Leak Report</title><style>{css}</style></head>
+<body><header><div><strong>Poker Leak Analyzer</strong><small>ENGR 130 Project 4</small></div></header>
+<main><h1>Poker Leak Report</h1>
+<nav aria-label="Report sections">{links}</nav>
+{content}
+</main></body></html>
+"""
 
 
 def main() -> None:
     """Read the export, rank the leaks, write the report and print a summary."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("export", type=Path, help="GTOTrainer JSON export")
-    parser.add_argument("--phase", choices=("preflop", "postflop"), required=True)
+    parser.add_argument("--phase", choices=("preflop", "postflop"), help="Limit the report to one phase")
     parser.add_argument("--output", type=Path, help="New HTML file to write")
     args = parser.parse_args()
-    output = args.output or Path(f"{args.phase}-report.html")
+    output = args.output or Path(f"{args.phase or 'leak'}-report.html")
+    phases = (args.phase,) if args.phase else ("preflop", "postflop")
+    analyses = {}
     try:
-        rows = load_decisions(args.export, args.phase)
-        spots = rank_situations(rows, args.phase)
-        report = render_report(rows, spots, args.phase)
+        for phase in phases:
+            rows = load_decisions(args.export, phase)
+            analyses[phase] = (rows, rank_situations(rows, phase))
+        report = render_report({
+            phase: render_phase(rows, spots, phase)
+            for phase, (rows, spots) in analyses.items()
+        })
         # "x" refuses to overwrite an existing report.
         with output.open("x", encoding="utf-8") as target:
             target.write(report)
@@ -350,12 +367,13 @@ def main() -> None:
     except (OSError, ValueError) as error:
         parser.exit(1, f"Error: {error}\n")
 
-    flagged = [spot for spot in spots if spot.flagged]
-    mistakes = sum(row.grade == "bad" for row in rows)
-    print(f"{args.phase.title()} · {len(rows)} decisions · {mistakes} mistakes · {len(flagged)} flagged situations")
-    for spot in flagged:
-        loss = f"{spot.loss:.2f} bb lost" if spot.loss is not None else "loss unavailable"
-        print(f"  {spot.label} · {spot.mistakes}/{spot.count} wrong · {spot.low:.1%}–{spot.high:.1%} · {loss}")
+    for phase, (rows, spots) in analyses.items():
+        flagged = [spot for spot in spots if spot.flagged]
+        mistakes = sum(row.grade == "bad" for row in rows)
+        print(f"{phase.title()} · {len(rows)} decisions · {mistakes} mistakes · {len(flagged)} flagged situations")
+        for spot in flagged:
+            loss = f"{spot.loss:.2f} bb lost" if spot.loss is not None else "loss unavailable"
+            print(f"  {spot.label} · {spot.mistakes}/{spot.count} wrong · {spot.low:.1%}–{spot.high:.1%} · {loss}")
     print(f"Report written to {output}")
 
 
