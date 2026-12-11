@@ -13,8 +13,9 @@ Assignment Information
     Team ID:        17
 
 Collaborators and AI Assistance
-    Individual project. Claude assisted with planning, documentation and front end HTML development.
-    Codex assisted with implementing and testing the Python analyzer.
+    Individual project. Claude assisted with planning and documentation.
+    Codex assisted with front end HTML development and generated the sample
+    player-type JSON exports used for testing.
 
 ACADEMIC INTEGRITY STATEMENT
     AI assistance is disclosed above. The student is responsible for reviewing,
